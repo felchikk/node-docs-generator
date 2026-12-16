@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Docs generator</title>
+<style>
+  body { font-family: sans-serif; max-width: 1000px; margin: 20px auto; padding: 0 10px; }
+  .box { border: 1px solid #ddd; padding: 15px; margin: 15px 0; border-radius: 6px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+  th, td { border: 1px solid #ccc; padding: 6px 8px; text-align: left; font-size: 14px; }
+  th { background: #f2f2f2; }
+  button, select { padding: 5px 10px; cursor: pointer; }
+  a.btn { display: inline-block; padding: 4px 8px; text-decoration: none; color: #000; border: 1px solid #ccc; border-radius: 3px; margin-right: 4px; font-size: 13px; background: #fff; }
+</style>
+</head>
+<body>
+<h1>Docs generator</h1>
+
+<div class="box">
+  <label>Статус:
+    <select id="statusFilter">
+      <option value="">Все</option>
+      <option value="new">Новые</option>
+      <option value="paid">Оплаченные</option>
+      <option value="cancelled">Отменённые</option>
+    </select>
+  </label>
+  <button id="exportBtn">Экспорт в Excel (.xlsx)</button>
+</div>
+
+<div class="box">
+  <table>
+    <thead>
+      <tr>
+        <th>Номер</th>
+        <th>Дата</th>
+        <th>Клиент</th>
+        <th>Статус</th>
+        <th>Позиций</th>
+        <th>Сумма</th>
+        <th>Действия</th>
+      </tr>
+    </thead>
+    <tbody id="ordersBody"></tbody>
+  </table>
+</div>
+
+<script>
+var statusFilter = document.getElementById('statusFilter');
+var ordersBody = document.getElementById('ordersBody');
+var exportBtn = document.getElementById('exportBtn');
+
+function formatNumber(n) {
+  return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+}
+
+async function loadOrders() {
+  var status = statusFilter.value;
+  var url = '/api/orders' + (status ? '?status=' + encodeURIComponent(status) : '');
+  var res = await fetch(url);
+  var list = await res.json();
+
+  ordersBody.innerHTML = '';
+  for (var i = 0; i < list.length; i++) {
+    var o = list[i];
+    var tr = document.createElement('tr');
+    tr.innerHTML =
+      '<td>' + o.number + '</td>' +
+      '<td>' + o.date + '</td>' +
+      '<td>' + o.customer.name + '</td>' +
+      '<td>' + o.statusLabel + '</td>' +
+      '<td>' + o.itemsCount + '</td>' +
+      '<td>' + formatNumber(o.total) + ' ₽</td>' +
+      '<td>' +
+        '<a class="btn" target="_blank" href="/api/orders/' + o.id + '/pdf">Открыть PDF</a>' +
+        '<a class="btn" href="/api/orders/' + o.id + '/pdf?download=1">Скачать PDF</a>' +
+      '</td>';
+    ordersBody.appendChild(tr);
+  }
+}
+
+statusFilter.onchange = loadOrders;
+
+exportBtn.onclick = function () {
+  var status = statusFilter.value;
+  var url = '/api/orders/export/xlsx' + (status ? '?status=' + encodeURIComponent(status) : '');
+  window.location.href = url;
+};
+
+loadOrders();
+</script>
+</body>
+</html>
